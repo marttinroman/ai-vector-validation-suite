@@ -109,7 +109,7 @@ const ROLE_PHASES = {
 
 // Tooling files - universal framework configuration files
 // NOTE: Excludes project-specific files (tsconfig.json, eslint.config.js, .gitignore)
-const TOOLING_FILES = ['.editorconfig', '.prettierrc', '.prettierignore'];
+const TOOLING_FILES = ['.editorconfig', '.prettierrc', '.prettierignore', 'README_repo.md'];
 
 // Example/template files for user configuration
 const EXAMPLE_FILES = [];
