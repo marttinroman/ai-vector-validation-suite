@@ -66,7 +66,7 @@ const readline = require('node:readline');
 // ============================================================================
 
 const CLI_VERSION = '4.0';
-const TEMPLATE_REPO = 'upex-galaxy/ai-driven-project-starter';
+const TEMPLATE_REPO = 'marttinroman/ai-driven-project-starter';
 const TEMP_DIR = path.join(os.tmpdir(), 'aicode-template-update');
 const VERSION_FILE = '.template-version.json';
 
