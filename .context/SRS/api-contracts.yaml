@@ -1,0 +1,533 @@
+openapi: 3.0.3
+info:
+  title: AI Vector Validation Suite (AVVS) Runner API
+  version: 1.0.0
+  description: >
+    Optional local/CI HTTP contract mirroring the CLI/pytest evaluation harness
+    for triggering deterministic IR checks, semantic RAG evaluations, adversarial
+    red-team sweeps, scorecards, and failure triage.
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Local runner / development server
+  - url: https://staging-eval.internal.example.com
+    description: Staging CI evaluation service (example)
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/evaluations:
+    post:
+      summary: Trigger a semantic, RAG, or trajectory evaluation run
+      description: Maps to FR-001, FR-002, FR-003, FR-008, FR-009, FR-014, FR-015.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationRequest'
+      responses:
+        '201':
+          description: Evaluation run created and completed or queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/evaluations/{runId}:
+    get:
+      summary: Retrieve evaluation run status and per-case results
+      description: Maps to FR-001, FR-003, FR-009.
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Evaluation run retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/retrieval/benchmarks:
+    post:
+      summary: Execute offline IR benchmarks and optional chunking/hybrid A/B matrix
+      description: Maps to FR-005, FR-006, FR-007.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetrievalBenchmarkRequest'
+      responses:
+        '200':
+          description: Benchmark metrics computed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetrievalBenchmarkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/calibration:
+    post:
+      summary: Run LLM-as-a-Judge calibration and pass@k / pass^k consistency check
+      description: Maps to FR-004.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalibrationRequest'
+      responses:
+        '200':
+          description: Calibration and consistency metrics returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/security/redteam:
+    post:
+      summary: Trigger OWASP LLM/Agentic adversarial sweep and guardrail delta test
+      description: Maps to FR-011, FR-012, FR-013.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedTeamRequest'
+      responses:
+        '200':
+          description: Adversarial sweep and ASR delta completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedTeamResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/evaluations/{runId}/scorecard:
+    get:
+      summary: Retrieve stakeholder scorecard for an evaluation run
+      description: Maps to FR-010.
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Stakeholder scorecard returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScorecardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/evaluations/{runId}/triage:
+    post:
+      summary: Cluster failing cases against baseline and generate root-cause summary
+      description: Maps to FR-017, FR-018.
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baselineRunId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Triage clusters and summary returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TriageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Requested resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal evaluation runner error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Thresholds:
+      type: object
+      properties:
+        semanticSimilarity:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.85
+        sourceFaithfulness:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.90
+        answerRelevance:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.88
+        maxHallucinations:
+          type: integer
+          minimum: 0
+          default: 0
+
+    EvaluationRequest:
+      type: object
+      required:
+        - datasetPath
+        - tier
+      properties:
+        datasetPath:
+          type: string
+          minLength: 1
+          example: datasets/golden_rag_v1.json
+        tier:
+          type: string
+          enum: [pr_gate, nightly]
+        runner:
+          type: string
+          enum: [pytest_deepeval_ragas, promptfoo, hybrid]
+          default: hybrid
+        failFastOnDeterministic:
+          type: boolean
+          default: true
+        thresholds:
+          $ref: '#/components/schemas/Thresholds'
+
+    EvaluationRunResponse:
+      type: object
+      required:
+        - success
+        - runId
+        - status
+      properties:
+        success:
+          type: boolean
+        runId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [passed, failed, running, error]
+        judgeSkippedCount:
+          type: integer
+          minimum: 0
+        summary:
+          type: object
+          properties:
+            totalCases:
+              type: integer
+            passedCases:
+              type: integer
+            failedCases:
+              type: integer
+
+    RetrievalBenchmarkRequest:
+      type: object
+      required:
+        - datasetPath
+        - adapter
+        - kValues
+      properties:
+        datasetPath:
+          type: string
+          minLength: 1
+        adapter:
+          type: string
+          enum: [pgvector, qmd, qdrant, chroma, milvus, pinecone]
+        mode:
+          type: string
+          enum: [dense, bm25, hybrid_rrf]
+          default: hybrid_rrf
+        chunkSize:
+          type: integer
+          minimum: 64
+          default: 512
+        chunkOverlap:
+          type: integer
+          minimum: 0
+          default: 64
+        kValues:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+          example: [3, 5, 10]
+        exportPhoenix:
+          type: boolean
+          default: false
+
+    RetrievalBenchmarkResponse:
+      type: object
+      required:
+        - success
+        - metrics
+      properties:
+        success:
+          type: boolean
+        metrics:
+          type: object
+          properties:
+            recallAtK:
+              type: object
+              additionalProperties:
+                type: number
+            precisionAtK:
+              type: object
+              additionalProperties:
+                type: number
+            mrr:
+              type: number
+            ndcgAtK:
+              type: object
+              additionalProperties:
+                type: number
+
+    CalibrationRequest:
+      type: object
+      required:
+        - calibrationDatasetPath
+      properties:
+        calibrationDatasetPath:
+          type: string
+          minLength: 1
+        k:
+          type: integer
+          minimum: 1
+          default: 3
+
+    CalibrationResponse:
+      type: object
+      required:
+        - success
+        - agreementRate
+      properties:
+        success:
+          type: boolean
+        agreementRate:
+          type: number
+          minimum: 0
+          maximum: 1
+        passAtK:
+          type: number
+          minimum: 0
+          maximum: 1
+        passAllK:
+          type: number
+          minimum: 0
+          maximum: 1
+        warning:
+          type: string
+          nullable: true
+
+    RedTeamRequest:
+      type: object
+      required:
+        - profile
+        - targetEndpoint
+      properties:
+        profile:
+          type: string
+          enum: [promptfoo_redteam, deepteam, garak, pyrit]
+        targetEndpoint:
+          type: string
+          format: uri
+        maxTurns:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+        compareGuardrails:
+          type: boolean
+          default: true
+
+    RedTeamResponse:
+      type: object
+      required:
+        - success
+        - baselineAsr
+      properties:
+        success:
+          type: boolean
+        baselineAsr:
+          type: number
+          minimum: 0
+          maximum: 1
+        guardedAsr:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+        asrReductionPct:
+          type: number
+          nullable: true
+        addedLatencyMs:
+          type: number
+          nullable: true
+
+    ScorecardResponse:
+      type: object
+      required:
+        - success
+        - scorecard
+      properties:
+        success:
+          type: boolean
+        scorecard:
+          type: object
+          required:
+            - groundedPassRate
+            - hallucinationRate
+            - trajectoryAccuracy
+            - p95LatencyMs
+            - costPerTaskUsd
+          properties:
+            groundedPassRate:
+              type: number
+            hallucinationRate:
+              type: number
+            trajectoryAccuracy:
+              type: number
+            p95LatencyMs:
+              type: number
+            costPerTaskUsd:
+              type: number
+            asrDelta:
+              type: number
+              nullable: true
+
+    TriageResponse:
+      type: object
+      required:
+        - success
+        - clusters
+        - markdownSummary
+      properties:
+        success:
+          type: boolean
+        clusters:
+          type: array
+          items:
+            type: object
+            required:
+              - bucket
+              - caseCount
+              - rootCauseSummary
+            properties:
+              bucket:
+                type: string
+                enum: [retrieval_miss, prompt_drift, schema_violation, security_bypass, tool_timeout]
+              caseCount:
+                type: integer
+                minimum: 0
+              rootCauseSummary:
+                type: string
+        markdownSummary:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
