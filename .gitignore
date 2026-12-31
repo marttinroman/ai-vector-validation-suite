@@ -2,6 +2,13 @@
 # UPEX Project Starter - .gitignore
 # ====================================
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
 # Dependencies
 node_modules/
 
