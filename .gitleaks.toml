@@ -1,0 +1,12 @@
+title = "AVVS Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example templates, documentation placeholders, and lockfiles"
+paths = [
+  '''^\.env\.example$''',
+  '''^\.mcp\.example\.json$''',
+  '''^bun\.lock$''',
+]

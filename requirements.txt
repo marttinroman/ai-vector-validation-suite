@@ -1,0 +1,8 @@
+# Core pinned dependencies (Fase 3 foundation)
+# Optional stacks (deepeval, ragas, opentelemetry, garak) are defined as extras in pyproject.toml
+pydantic==2.9.2
+pydantic-settings==2.6.0
+PyYAML==6.0.2
+pytest==8.3.3
+pytest-cov==5.0.0
+ruff==0.7.2

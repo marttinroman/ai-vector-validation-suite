@@ -1,0 +1,20 @@
+# Base Promptfoo declarative configuration (TS/YAML runner skeleton)
+# Extend prompts, providers, and tests during Fase 7 implementation.
+description: "AI Vector Validation Suite - Base Promptfoo Configuration"
+
+prompts:
+  - "Answer the user question strictly using the provided context:\n\nContext: {{context}}\nQuestion: {{query}}"
+
+providers:
+  - id: echo
+
+defaultTest:
+  assert:
+    - type: is-json
+      transform: "output"
+      metric: schema_sanity
+
+tests:
+  - vars:
+      query: "What is the default source faithfulness threshold?"
+      context: "AVVS default thresholds: semantic similarity >= 0.85, source faithfulness >= 0.90, answer relevance >= 0.88, hallucinations = 0."

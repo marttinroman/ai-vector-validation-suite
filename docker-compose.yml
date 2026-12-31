@@ -1,0 +1,68 @@
+# Optional self-hosted infrastructure for AI Vector Validation Suite ($0/mo local cost).
+# Usage:
+#   docker compose --profile vector up -d     # PostgreSQL + pgvector
+#   docker compose --profile phoenix up -d    # Arize Phoenix (OTel + embedding drift UI)
+#   docker compose --profile langfuse up -d   # Langfuse (traces, prompts, cost telemetry)
+
+services:
+  pgvector:
+    image: pgvector/pgvector:pg16
+    profiles: ["vector"]
+    environment:
+      POSTGRES_DB: ${AVVS_PG_DB:-avvs}
+      POSTGRES_USER: ${AVVS_PG_USER:-avvs}
+      POSTGRES_PASSWORD: ${AVVS_PG_PASSWORD:-avvs_local_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AVVS_PG_USER:-avvs} -d ${AVVS_PG_DB:-avvs}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    profiles: ["phoenix"]
+    ports:
+      - "6006:6006"
+      - "4317:4317"
+    environment:
+      PHOENIX_WORKING_DIR: /data
+    volumes:
+      - phoenix_data:/data
+
+  langfuse-db:
+    image: postgres:16-alpine
+    profiles: ["langfuse"]
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: ${LANGFUSE_DB_USER:-langfuse}
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse_local_dev}
+    volumes:
+      - langfuse_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LANGFUSE_DB_USER:-langfuse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  langfuse:
+    image: langfuse/langfuse:2
+    profiles: ["langfuse"]
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://${LANGFUSE_DB_USER:-langfuse}:${LANGFUSE_DB_PASSWORD:-langfuse_local_dev}@langfuse-db:5432/langfuse
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-change-me-local-only}
+      SALT: ${LANGFUSE_SALT:-change-me-local-only}
+
+volumes:
+  pgvector_data:
+  phoenix_data:
+  langfuse_db_data:
