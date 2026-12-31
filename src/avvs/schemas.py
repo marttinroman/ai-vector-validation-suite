@@ -26,6 +26,8 @@ class GoldenCase(BaseModel):
     query: str = Field(min_length=1)
     expected_chunk_ids: list[str] = Field(default_factory=list)
     expected_answer: str | None = None
+    context_chunks: list[str] = Field(default_factory=list)
+    actual_answer: str | None = None
     owasp_category: str | None = None
 
 
